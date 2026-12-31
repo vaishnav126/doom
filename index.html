@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blooming Lotus Pond</title>
+<meta name="Lotus_Pond" content="A generative lotus pond drawn entirely from glowing points and fine hair lines on black.">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600&display=swap');
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #countdown {
+  position: fixed;
+  z-index: 10;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #f8dca4;
+  font-family: Georgia, serif;
+  pointer-events: none;
+  text-shadow: 0 0 14px rgba(255,190,120,.5);
+}
+
+.timer-heading {
+  font-size: 11px;
+  letter-spacing: 5px;
+  opacity: .8;
+  margin-bottom: 10px;
+}
+
+#timer {
+  font-size: clamp(27px, 6vw, 48px);
+  font-weight: normal;
+  letter-spacing: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+#timer-date {
+  font-size: 10px;
+  letter-spacing: 3px;
+  margin-top: 9px;
+  opacity: .65;
+}
+
+#midnight-message {
+  margin-top: 18px;
+  font-size: clamp(20px, 5vw, 38px);
+  font-style: italic;
+  opacity: 0;
+  transition: opacity 2s ease;
+  white-space: nowrap;
+}
+
+body.midnight #midnight-message {
+  opacity: 1;
+}
+
+body.midnight #countdown {
+  animation: midnightGlow 2s ease-in-out infinite alternate;
+}
+
+@keyframes midnightGlow {
+  from {
+    text-shadow: 0 0 10px #e8a9bd;
+  }
+  to {
+    text-shadow: 0 0 35px #ffe6a5,
+                 0 0 65px #ed9cbb;
+  }
+}
+
+/* Smooth cinematic transition */
+#gl {
+  transition: transform 4s cubic-bezier(.7,0,.2,1),
+              opacity 3s ease;
+}
+
+body.ending-scroll #gl {
+  transform: translateY(-110vh);
+  opacity: 0;
+}
+
+#countdown {
+  transition: opacity 1.5s ease, transform 1.5s ease;
+}
+
+body.ending-scroll #countdown {
+  opacity: 0;
+  transform: translate(-50%, -40px);
+}
+
+.timer-controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+  pointer-events: auto;
+}
+
+.timer-controls button,
+#replayBtn {
+  background: transparent;
+  color: #f8dca4;
+  border: 1px solid rgba(248,220,164,.4);
+  padding: 8px 12px;
+  font-family: Georgia, serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: .3s;
+}
+
+.timer-controls button:hover,
+#replayBtn:hover {
+  background: rgba(248,220,164,.15);
+  box-shadow: 0 0 15px rgba(248,220,164,.3);
+}
+
+.timer-settings {
+  margin-top: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.timer-settings label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #d9b995;
+}
+
+.timer-settings input {
+  background: rgba(0,0,0,.6);
+  color: #f8dca4;
+  border: 1px solid rgba(248,220,164,.35);
+  padding: 6px;
+  font-family: Georgia, serif;
+  font-size: 11px;
+}
+
+#ending {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 3s ease, visibility 3s;
+  overflow: hidden;
+}
+
+body.ending-show #ending {
+  opacity: 1;
+  visibility: visible;
+}
+
+.love-message,
+.newyear-message {
+  position: relative;
+  z-index: 2;
+  color: #f5c5d4;
+  text-align: center;
+  opacity: 0;
+  white-space: nowrap;
+  text-shadow: 0 0 15px rgba(255,150,190,.5);
+}
+
+.love-message {
+  font-family: 'Caveat', cursive;
+  font-size: clamp(36px, 8vw, 76px);
+  transform: translateY(20px);
+  transition: opacity 2.5s ease, transform 2.5s ease;
+}
+
+.newyear-message {
+  margin-top: 18px;
+  font-family: 'Caveat', cursive;
+  font-size: clamp(25px, 5vw, 45px);
+  color: #f8dca4;
+  transform: translateY(20px);
+  transition: opacity 2.5s ease, transform 2.5s ease;
+}
+
+body.show-love .love-message,
+body.show-newyear .newyear-message {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Final single lotus */
+#finalLotus {
+  position: relative;
+  width: 220px;
+  height: 190px;
+  margin-top: 65px;
+  opacity: 0;
+  transform: scale(.2);
+  filter: drop-shadow(0 0 15px #ed91b5);
+  transition: opacity 2s ease, transform 4s cubic-bezier(.2,.8,.2,1);
+}
+
+body.show-lotus #finalLotus {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.final-petal {
+  position: absolute;
+  left: 50%;
+  bottom: 35px;
+  width: 65px;
+  height: 115px;
+  margin-left: -32px;
+  border-radius: 70% 70% 45% 45%;
+  transform-origin: 50% 100%;
+  transform: rotate(0deg) scaleY(.15);
+  opacity: .9;
+  background: linear-gradient(
+    to top,
+    #a72c69,
+    #ed83ae 55%,
+    #ffe2e9
+  );
+  box-shadow: 0 0 18px rgba(255,130,180,.4);
+  transition: transform 3.5s cubic-bezier(.2,.8,.2,1);
+}
+
+body.show-lotus .p1 { transform: rotate(0deg) scaleY(1); }
+body.show-lotus .p2 { transform: rotate(45deg) scaleY(.9); }
+body.show-lotus .p3 { transform: rotate(-45deg) scaleY(.9); }
+body.show-lotus .p4 { transform: rotate(90deg) scaleY(.75); }
+body.show-lotus .p5 { transform: rotate(-90deg) scaleY(.75); }
+body.show-lotus .p6 { transform: rotate(135deg) scaleY(.65); }
+body.show-lotus .p7 { transform: rotate(-135deg) scaleY(.65); }
+body.show-lotus .p8 { transform: rotate(180deg) scaleY(.55); }
+
+.final-center {
+  position: absolute;
+  left: 50%;
+  bottom: 35px;
+  width: 35px;
+  height: 35px;
+  margin-left: -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3a6, #d69b32);
+  box-shadow: 0 0 25px #ffce72;
+  opacity: 0;
+  transition: opacity 2s ease 2s;
+}
+
+body.show-lotus .final-center {
+  opacity: 1;
+}
+
+#replayBtn {
+  position: absolute;
+  bottom: 35px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 2s ease;
+}
+
+body.show-replay #replayBtn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (max-width: 600px) {
+  .timer-controls button {
+    padding: 7px;
+    font-size: 8px;
+  }
+
+  #finalLotus {
+    margin-top: 45px;
+  }
+}
+#midnight-hint {
+  margin-top: 14px;
+  font-family: 'Caveat', cursive;
+  font-size: clamp(20px, 4vw, 29px);
+  color: #f5c5d4;
+  letter-spacing: 1px;
+  opacity: .9;
+  text-shadow: 0 0 15px rgba(255,150,190,.4);
+}
+
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="countdown">
+  <div class="timer-heading">UNTIL MIDNIGHT</div>
+  <div id="timer">00:00:00:00</div>
+  <div id="timer-date">JANUARY 1, 2027</div>
+  <div id="midnight-hint">
+  something happens at midnight here...
+</div>
+
+
+
+<div class="timer-settings">
+    <label>Countdown target</label>
+    <input id="targetDate" type="datetime-local"
+           value="2027-01-01T00:00"
+           step="60">
+
+  </div>
+
+  <div id="midnight-message"></div>
+</div>
+
+<!-- Final cinematic message -->
+<div id="ending">
+  <div class="love-message">i loveee youuu</div>
+  <div class="newyear-message">and happy new year ♡</div>
+
+  <div id="finalLotus">
+    <div class="final-petal p1"></div>
+    <div class="final-petal p2"></div>
+    <div class="final-petal p3"></div>
+    <div class="final-petal p4"></div>
+    <div class="final-petal p5"></div>
+    <div class="final-petal p6"></div>
+    <div class="final-petal p7"></div>
+    <div class="final-petal p8"></div>
+    <div class="final-center"></div>
+  </div>
+
+  <button id="replayBtn">REPLAY THE MAGIC ↺</button>
+</div>
+
+<script>
+const TAU = Math.PI * 2;
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+
+let _s = 20261214;
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const LIGHT = norm([-0.4, 0.8, 0.45]);
+
+const PTS = [], HAIR = [], CONN = [];
+// Every vertex also carries its plant id (integer part of seed) and a growth anchor + kind in BASE.
+let GID = 0, BASE = [0, 0, 0, 3], nextG = 0;
+function put(arr, p, c, v, seed, flag) { arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed + GID, flag, BASE[0], BASE[1], BASE[2], BASE[3]); }
+const shade = (c, s) => [Math.min(1, c[0] * s), Math.min(1, c[1] * s), Math.min(1, c[2] * s)];
+
+function frame(center, axis) {
+  const Z = norm(axis);
+  let X = cross([0, 1, 0], Z); if (Math.hypot(...X) < 1e-3) X = [1, 0, 0]; X = norm(X);
+  const Y = cross(Z, X);
+  return {
+    pt: p => [center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+    dir: p => [X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+  };
+}
+
+function petalSurface(o) {
+  const N = 140, R = new Float32Array(N + 1), Zt = new Float32Array(N + 1), PH = new Float32Array(N + 1);
+  let r = (o.r0 || 0) + 0.03 * o.L, z = o.z0 || 0;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, ph = o.phi0 + o.a1 * u + o.a2 * u * u * u;
+    R[i] = r; Zt[i] = z; PH[i] = ph;
+    r += Math.sin(ph) * o.L / N; z += Math.cos(ph) * o.L / N;
+  }
+  const ca = Math.cos(o.az), sa = Math.sin(o.az);
+  const wp = o.wp || 0.78, wq = o.wq || 0.72;
+  const width = u => o.W * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), wp)), wq);
+  function pos(u, v) {
+    const uc = clamp(u, 0, 1), f = uc * N, i = Math.min(N - 1, f | 0), t = f - i;
+    const rr = R[i] + (R[i + 1] - R[i]) * t, zz = Zt[i] + (Zt[i + 1] - Zt[i]) * t, ph = PH[i] + (PH[i + 1] - PH[i]) * t;
+    const w = width(uc), nr = -Math.cos(ph), nz = Math.sin(ph);
+    const tw = o.tw * uc, ct = Math.cos(tw), st = Math.sin(tw);
+    const off = w * (-o.k * v * v
+      + o.ruf * Math.sin(uc * o.fr + o.ph + v * 1.3) * v * v * smooth(0.15, 0.6, uc)
+      + o.ruf * 0.5 * Math.sin(uc * o.fr * 2.3 + o.ph * 2 - v * 2.0) * Math.abs(v) * v * v * uc
+      - 0.08 * Math.exp(-(v * v) / 0.02));
+    const sv = v * w, sideAmt = sv * ct - off * st, nAmt = sv * st + off * ct;
+    const rad = rr + nr * nAmt, zloc = zz + nz * nAmt, tang = sideAmt + o.bend * uc * uc * o.L;
+    return [ca * rad - sa * tang, sa * rad + ca * tang, zloc];
+  }
+  function inner(u) { const i = Math.round(clamp(u, 0, 1) * N), ph = PH[i]; return [-Math.cos(ph) * ca, -Math.cos(ph) * sa, Math.sin(ph)]; }
+  return { pos, width, inner };
+}
+
+const C = {
+  sepD: [0.10, 0.26, 0.08], sepL: [0.36, 0.54, 0.18], sepV: [0.6, 0.75, 0.35], base: [0.85, 0.9, 0.55],
+  padD: [0.05, 0.22, 0.06], padL: [0.28, 0.5, 0.14], padV: [0.55, 0.72, 0.32],
+};
+
+function addPetal(fr, o, mode, nPts, nHair) {
+  const S = petalSurface(o);
+  for (let i = 0; i < nPts; i++) {
+    const u = Math.pow(rand(), 0.85), v = rnd(-1, 1), av = Math.abs(v);
+    const P = S.pos(u, v), e = 0.004, Pu = S.pos(u + e, v), Pv = S.pos(u, v + e);
+    let nl = norm(cross([Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]], [Pv[0] - P[0], Pv[1] - P[1], Pv[2] - P[2]]));
+    if (dot(nl, S.inner(u)) < 0) nl = [-nl[0], -nl[1], -nl[2]];
+    const n = fr.dir(nl), W = fr.pt(P);
+    let c;
+    if (mode === 'sepal') {
+      c = mix3(C.sepD, C.sepL, 0.25 + 0.5 * rand() * (1 - 0.4 * u));
+      if (av < 0.06) c = mix3(c, C.sepV, 0.5);
+      c = mix3(c, o.c1, smooth(0.7, 1, u) * 0.55);
+    } else {
+      c = mix3(o.c0, o.c1, smooth(0.08, 0.8, u));
+      c = mix3(c, [1, 0.93, 0.96], smooth(0.75, 1, av) * 0.35);
+      const vn = Math.pow(Math.abs(Math.cos(v * Math.PI * o.nv)), 8);
+      c = mix3(c, o.c2, 0.35 * vn * smooth(0.04, 0.5, u) * (1 - av));
+      c = mix3(c, C.base, (1 - smooth(0, 0.15, u)) * 0.6);
+    }
+    const diff = Math.max(0, dot(n, LIGHT));
+    let sd = (0.4 + 0.8 * diff) * (0.6 + 0.4 * smooth(0, 0.3, u)) * (0.86 + 0.3 * rand());
+    if (rand() < 0.04) sd *= 1.5;
+    put(PTS, W, shade(c, sd), [0, 0, 0], rand(), 0);
+  }
+  for (let i = 0; i < nHair; i++) {
+    const u = 0.06 + 0.94 * Math.pow(rand(), 0.8), v = rand() < 0.5 ? -1 : 1;
+    const P = S.pos(u, v), Q = S.pos(Math.min(1.02, u + 0.03 * rnd(-1, 2)), v * 1.3);
+    let d = norm([Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]]);
+    d = norm([d[0] + rnd(-.45, .45), d[1] + rnd(-.45, .45), d[2] + rnd(-.45, .45)]);
+    const len = o.L * rnd(0.03, 0.09);
+    const W = fr.pt(P), V = fr.dir(d).map(x => x * len), seed = rand();
+    put(HAIR, W, [1, 0.8, 0.85], V, seed, 0); put(HAIR, W, [1, 0.97, 0.98], V, seed, 1);
+  }
+}
+
+// Water: a sparse field of teal grains, sky-lit toward the far shore, fading to black at the edges.
+function addWater() {
+  GID = 0; BASE = [0, 0, 0, 3];
+  for (let i = 0; i < 170000; i++) {
+    const x = rnd(-9, 9), z = rnd(-4.4, 3.0);
+    const far = smooth(2.5, -4, z), fade = (1 - smooth(7, 9, Math.abs(x))) * smooth(-4.4, -3.2, z);
+    let c = mix3([0.02, 0.09, 0.12], [0.07, 0.27, 0.32], 0.25 + 0.5 * far * rand());
+    const band = 1 + 0.25 * Math.sin(x * 13 + z * 8 + Math.sin(z * 5) * 2);
+    let sd = fade * band * rnd(0.7, 1.2);
+    if (rand() < 0.02) { c = [0.7, 0.92, 0.95]; sd = fade * rnd(0.6, 1.2); }
+    put(PTS, [x, -0.04, z], shade(c, sd), [0, 0, 0], rand(), 0);
+  }
+}
+
+function ring(x, z, r, gid, kind) {
+  if (gid) { GID = gid; BASE = [x, -0.035, z, kind || 2]; }
+  const n = 80;
+  for (let s = 0; s < n; s++) {
+    if (rand() < 0.25) continue;
+    const a0 = s / n * TAU, a1 = (s + 1) / n * TAU, g = rnd(0.4, 0.9), col = [g * 0.55, g * 0.85, g * 0.9];
+    put(CONN, [x + r * Math.cos(a0), -0.035, z + r * Math.sin(a0)], col, [0, 0, 0], rand(), 0);
+    put(CONN, [x + r * Math.cos(a1), -0.035, z + r * Math.sin(a1)], col, [0, 0, 0], rand(), 0);
+  }
+}
+
+function addPad(x, z, r) {
+  GID = ++nextG; BASE = [x, 0.03, z, 2];
+  const na = rnd(0, TAU), N = 1500 * (r / 0.4) ** 2 | 0, tl = [rnd(-.08, .08), rnd(-.08, .08)];
+  for (let i = 0; i < N; i++) {
+    const th = rnd(0, TAU), d = ((th - na + Math.PI) % TAU + TAU) % TAU - Math.PI;
+    if (Math.abs(d) < 0.13) continue;                                        // the pad's notch
+    const f = Math.sqrt(rand()), rr = r * f * (1 + 0.04 * Math.sin(th * 11)), rim = smooth(0.78, 1, f);
+    const p = [x + rr * Math.cos(th), 0.03 + 0.06 * r * rim + tl[0] * rr * Math.cos(th) + tl[1] * rr * Math.sin(th), z + rr * Math.sin(th)];
+    const n = norm([-Math.cos(th) * rim * 0.8, 1, -Math.sin(th) * rim * 0.8]);
+    let c = mix3(C.padD, C.padL, 0.15 + 0.6 * f * rand());
+    if (Math.abs(Math.sin(th * 13)) < 0.07 && f > 0.06) c = mix3(c, C.padV, 0.5);   // radial veins
+    c = mix3(c, [0.5, 0.65, 0.25], rim * 0.5);
+    if (f < 0.05) c = mix3(c, [0.6, 0.7, 0.3], 0.6);
+    let sd = (0.4 + 0.9 * Math.max(0, dot(n, LIGHT))) * rnd(0.85, 1.15);
+    if (rand() < 0.03) sd *= 1.6;
+    put(PTS, p, shade(c, sd), [0, 0, 0], rand(), 0);
+  }
+  ring(x, z, r * 1.12); ring(x, z, r * 1.35);
+}
+
+function addLotus(cx, cz, h, L) {
+  BASE = [cx, h, cz, 1];
+  const fr = frame([cx, h, cz], [rnd(-.18, .18), 1, rnd(-.18, .18)]), Rd = L * 0.27, k = Math.pow(L / 0.45, 2), base = rnd(0, TAU);
+  const R = [
+    { n: 8, p: .8, a: .5, l: 1, c0: [.93, .92, .7], c1: [.98, .62, .76] },
+    { n: 8, p: .58, a: .45, l: .94, c0: [.97, .93, .8], c1: [.97, .46, .68] },
+    { n: 7, p: .4, a: .4, l: .82, c0: [1, .94, .86], c1: [.95, .36, .62] },
+    { n: 6, p: .2, a: .3, l: .64, c0: [1, .95, .88], c1: [.92, .3, .56] }];
+  R.forEach((g, j) => {
+    for (let i = 0; i < g.n; i++) {
+      const l = L * g.l * rnd(.93, 1.07);
+      addPetal(fr, {
+        L: l, W: l * rnd(.36, .44), az: base + (i + j * .5) * TAU / g.n + rnd(-.08, .08), phi0: g.p + rnd(-.08, .08), a1: g.a, a2: rnd(-.1, .35),
+        tw: rnd(-.25, .25), bend: rnd(-.05, .05), k: rnd(.3, .5), ruf: .03, fr: rnd(6, 10), ph: rnd(0, TAU),
+        r0: Rd * (.8 - .12 * j), z0: 0, wp: .75, wq: .6, nv: rnd(5, 8), c0: g.c0, c1: g.c1, c2: [.78, .22, .48],
+      }, 'lotus', 450 * k * g.l | 0, 40);
+    }
+  });
+  const pz = L * 0.1;
+  for (let i = 0; i < 1400; i++) {                                   // seed pod face
+    const r = Rd * Math.sqrt(rand()), th = rnd(0, TAU), f = r / Rd;
+    const c = mix3([0.5, 0.6, 0.15], [0.92, 0.78, 0.2], f * rnd(0.6, 1));
+    put(PTS, fr.pt([r * Math.cos(th), r * Math.sin(th), pz + Rd * 0.12 * (1 - f * f)]), shade(c, rnd(0.7, 1.2)), [0, 0, 0], rand(), 0);
+  }
+  for (let j = 0; j < 9; j++) {                                      // pits on the golden spiral
+    const pr = Rd * 0.72 * Math.sqrt((j + .5) / 9), pt = j * GOLDEN;
+    for (let q = 0; q < 45; q++) {
+      const a = rnd(0, TAU), rr = Rd * 0.09 * Math.sqrt(rand());
+      put(PTS, fr.pt([pr * Math.cos(pt) + rr * Math.cos(a), pr * Math.sin(pt) + rr * Math.sin(a), pz + Rd * 0.1]), [0.2, 0.22, 0.04], [0, 0, 0], rand(), 0);
+    }
+  }
+  for (let i = 0; i < 900; i++) {                                    // cone beneath the pod
+    const t = rand(), r = Rd * (1 - 0.6 * t), th = rnd(0, TAU);
+    put(PTS, fr.pt([r * Math.cos(th), r * Math.sin(th), pz - t * L * 0.28]), shade([0.4, 0.55, 0.15], rnd(0.5, 1.1)), [0, 0, 0], rand(), 0);
+  }
+  for (let i = 0; i < 170; i++) {                                    // stamens
+    const th = rnd(0, TAU), r = Rd * rnd(1.05, 1.6), len = L * rnd(.12, .2);
+    const p = fr.pt([r * Math.cos(th), r * Math.sin(th), pz * 0.6]);
+    const d = fr.dir([Math.cos(th) * .3, Math.sin(th) * .3, 1]).map(x => x * len), seed = rand();
+    put(HAIR, p, [0.9, 0.55, 0.05], d, seed, 0); put(HAIR, p, [1, 0.88, 0.3], d, seed, 1);
+  }
+}
+
+function addBud(cx, cz, h, L) {
+  BASE = [cx, h, cz, 1];
+  const fr = frame([cx, h, cz], [rnd(-.1, .1), 1, rnd(-.1, .1)]), base = rnd(0, TAU);
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) {
+    const l = L * (j ? .85 : 1) * rnd(.95, 1.05);
+    addPetal(fr, {
+      L: l, W: l * .42, az: base + (i + j * .5) * TAU / 6, phi0: j ? .05 : .2, a1: j ? .1 : .2, a2: -.1,
+      tw: .3, bend: 0, k: .3, ruf: .02, fr: 6, ph: rnd(0, TAU), r0: L * .05, z0: 0, wp: .6, wq: .65, nv: 6,
+      c0: [.9, .92, .7], c1: [.98, .5, .7], c2: [.8, .25, .5],
+    }, j ? 'lotus' : 'sepal', 1100, 40);
+  }
+}
+
+function addStem(a, ctrl, b, rad) {
+  for (let i = 0; i < 2200; i++) {
+    const t = rand(), m = 1 - t, th = rnd(0, TAU);
+    const c = [0, 1, 2].map(q => m * m * a[q] + 2 * m * t * ctrl[q] + t * t * b[q]);
+    const n = [Math.cos(th), 0, Math.sin(th)], r = rad * (1 + 0.35 * t) * (1 + 0.06 * Math.cos(th * 7));
+    const p = [c[0] + n[0] * r, c[1], c[2] + n[2] * r];
+    let sd = (0.25 + 0.75 * Math.max(0, n[0] * LIGHT[0] + Math.abs(n[2]) * LIGHT[2])) * rnd(0.8, 1.15);
+    let col = [0.24 * sd, 0.44 * sd, 0.12 * sd];
+    if (p[1] < -0.04) col = mix3(col, [0.04, 0.2, 0.25], 0.6).map(x => x * 0.7);   // submerged part goes teal and dim
+    put(PTS, p, col, [0, 0, 0], rand(), 0);
+    if (i % 30 === 0 && p[1] > -0.04) {
+      const d = norm([n[0] + rnd(-.3, .3), rnd(0.1, 0.8), n[2] + rnd(-.3, .3)]).map(x => x * rnd(0.02, 0.045)), seed = rand();
+      put(HAIR, p, [0.42, 0.6, 0.3], d, seed, 0); put(HAIR, p, [0.85, 0.92, 0.7], d, seed, 1);
+    }
+  }
+}
+
+function buildScene() {
+  addWater();
+  const plants = [], pads = [];
+  for (let g = 0; g < 3000 && plants.length < 30; g++) {
+    const x = rnd(-6.6, 6.6), z = rnd(-3.3, 1.9);
+    if (plants.some(q => Math.hypot(q.x - x, q.z - z) < 0.95)) continue;
+    const L = rnd(.4, .6) * (1 - z * 0.08);
+    plants.push({ x, z, L, bud: plants.length % 3 === 2, h: L * rnd(1.0, 1.5) + .12, gid: ++nextG });
+  }
+  for (let g = 0; g < 4000 && pads.length < 55; g++) {
+    const x = rnd(-7, 7), z = rnd(-3.6, 2.2), r = rnd(.3, .6) * (1 - z * 0.06);
+    if (plants.some(q => Math.hypot(q.x - x, q.z - z) < 0.3 + r * .3)) continue;
+    if (pads.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 0.05)) continue;
+    pads.push([x, z, r]);
+  }
+  pads.forEach(q => addPad(q[0], q[1], q[2]));
+  const refStart = PTS.length;
+  plants.forEach(f => {
+    GID = f.gid; BASE = [f.x, f.h, f.z, 0];
+    addStem([f.x, f.h - .02, f.z], [f.x + rnd(-.3, .3), -.1, f.z + rnd(-.3, .3)], [f.x + rnd(-.2, .2), -1.0, f.z + rnd(-.2, .2)], f.bud ? .016 : .022 * (f.L / .5));
+    if (f.bud) addBud(f.x, f.z, f.h, f.L * .55); else addLotus(f.x, f.z, f.h, f.L);
+    [.12, .22, .34].forEach(k => ring(f.x, f.z, k * f.L / .4, f.gid, 5));
+  });
+  for (let i = 0; i < 14; i++) {                                     // petals fallen on the water
+    const x = rnd(-7, 7), z = rnd(-3.4, 2);
+    GID = ++nextG; BASE = [x, .02, z, 2];
+    addPetal(frame([x, .02, z], [0, 1, 0]), {
+      L: .28, W: .11, az: rnd(0, TAU), phi0: 1.5, a1: .05, a2: 0, tw: 0, bend: rnd(-.2, .2), k: .4, ruf: .04, fr: 7, ph: 0,
+      r0: 0, z0: 0, wp: .75, wq: .6, nv: 6, c0: [.97, .85, .85], c1: [.95, .42, .66], c2: [.8, .25, .5],
+    }, 'lotus', 600, 10);
+    ring(x, z, .2);
+  }
+  // Dim, flipped reflection of everything standing above the water (every second grain).
+  const end = PTS.length;
+  for (let j = refStart; j < end; j += 30) {
+    if (PTS[j + 1] < 0) continue;
+    const gd = Math.floor(PTS[j + 9]);
+    GID = gd; BASE = [PTS[j + 11], PTS[j + 12], PTS[j + 13], PTS[j + 14] + 10];
+    put(PTS, [PTS[j], -PTS[j + 1] - 0.08, PTS[j + 2]], [PTS[j + 3] * .2, PTS[j + 4] * .3, PTS[j + 5] * .34], [0, 0, 0], PTS[j + 9] - gd, 0);
+  }
+}
+buildScene();
+
+const VS = `
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF; attribute vec4 aBase;
+uniform mat3 uR; uniform float uT, uG, uF, uAsp, uPs, uAlpha, uBias, uHair;
+varying vec4 vC;
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y*1.9 + t*0.55) + 0.6*sin(p.z*3.1 + p.x*1.3 + t*0.37),
+    sin(p.x*2.2 + t*0.47 + 1.7) + 0.6*sin(p.z*2.7 - t*0.41 + p.y*0.9),
+    sin(p.x*2.9 + p.y*1.1 + t*0.43) + 0.6*sin(p.y*2.5 - t*0.52));
+}
+float e1(float x){ x = clamp(x, 0.0, 1.0); return x*x*(3.0 - 2.0*x); }
+void main(){
+  float gid = floor(aSF.x), s = aSF.x - gid, tip = aSF.y;
+  float kind = aBase.w; bool mir = kind > 9.5; if(mir) kind -= 10.0;
+  vec3 p = aPos; if(mir) p.y = -p.y - 0.08;
+  float st = fract(gid*0.6180339)*14.0, sc = 1.0;
+  if(kind < 0.5){                                             // stem: rises from the root
+    sc = e1((uG - st)/5.0); vec3 rt = vec3(aBase.x, -1.0, aBase.z); p = rt + (p - rt)*sc;
+  } else if(kind < 1.5){                                      // flower: rides the stem top, then blooms
+    float g1 = e1((uG - st)/5.0), b = e1((uG - st - 3.5)/4.5);
+    vec3 hd = aBase.xyz, rt = vec3(hd.x, -1.0, hd.z);
+    p = rt + (hd - rt)*g1 + (p - hd)*b; sc = b;
+  } else if(kind < 2.5){                                      // pads and petals unfurl
+    sc = e1((uG - st)/4.0); p = aBase.xyz + (p - aBase.xyz)*sc;
+  } else if(kind > 4.5){                                      // ripples spread after the bloom
+    sc = e1((uG - st - 3.0)/3.0); p = aBase.xyz + (p - aBase.xyz)*sc;
+  }
+  if(sc < 0.01){ gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vC = vec4(0.0); return; }
+  p += 0.03 * flow(p, uT);
+  p += 0.01 * flow(p*3.7 + 4.0, uT*1.9);
+  p += 0.003 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
+  vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
+  hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
+  p += tip * hv * sc;
+  if(mir) p.y = -p.y - 0.08;
+  vec3 q = uR * p;
+  float w = 6.0 - q.z;
+  gl_Position = vec4(q.x*uF/uAsp, (q.y - 0.3)*uF, (-q.z*0.15 - uBias)*w, w);
+  gl_PointSize = uPs * 6.0 / w;
+  vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
+}`;
+const FS = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF', 'aBase']) loc[n] = gl.getAttribLocation(prog, n);
+const U = {}; for (const n of ['uR', 'uT', 'uG', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair']) U[n] = gl.getUniformLocation(prog, n);
+
+function buf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 15 }; }
+const B = { pts: buf(PTS), hair: buf(HAIR), conn: buf(CONN) };
+function bind(o) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b); const S = 60;
+  gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0);
+  gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12);
+  gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24);
+  gl.enableVertexAttribArray(loc.aSF); gl.vertexAttribPointer(loc.aSF, 2, gl.FLOAT, false, S, 36);
+  gl.enableVertexAttribArray(loc.aBase); gl.vertexAttribPointer(loc.aBase, 4, gl.FLOAT, false, S, 44);
+}
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize); resize();
+
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener('pointermove', e => { mouse.tx = e.clientX / W * 2 - 1; mouse.ty = e.clientY / H * 2 - 1; });
+let paused = false, t = 0, tg = 0, last = performance.now();
+addEventListener('keydown', e => { if (e.key === ' ') { paused = !paused; e.preventDefault(); } if (e.key === 'r' || e.key === 'R') tg = 0; });
+
+function frameLoop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) {
+  t += dt;
+
+  // Flowers begin growing only when the countdown ends.
+  if (sequenceRunning) {
+    tg += dt;
+  }
+}
+  mouse.x += (mouse.tx - mouse.x) * 0.05; mouse.y += (mouse.ty - mouse.y) * 0.05;
+  const ay = Math.sin(t * 0.23) * 0.12, ax = 0.45 + Math.sin(t * 0.17 + 1) * 0.04;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+  const asp = cv.width / cv.height;
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.uniformMatrix3fv(U.uR, false, R);
+  gl.uniform1f(U.uT, t); gl.uniform1f(U.uG, tg); gl.uniform1f(U.uAsp, asp);
+  gl.uniform1f(U.uF, Math.min(6 / 2.0, 6 * asp / 1.8));
+  gl.uniform1f(U.uPs, Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5));
+  gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
+
+  gl.disable(gl.BLEND); gl.depthMask(true);
+  gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
+  bind(B.pts); gl.drawArrays(gl.POINTS, 0, B.pts.n);
+
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(U.uAlpha, 0.25);
+  bind(B.conn); gl.drawArrays(gl.LINES, 0, B.conn.n);
+  gl.uniform1f(U.uAlpha, 0.7); gl.uniform1f(U.uBias, 0.004);
+  bind(B.hair); gl.drawArrays(gl.LINES, 0, B.hair.n);
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+
+// ========================================
+// NEW YEAR COUNTDOWN + LOTUS FINALE
+// ========================================
+
+const timerDisplay = document.getElementById("timer");
+const targetInput = document.getElementById("targetDate");
+
+let countdownPaused = false;
+function getIndianTargetTime() {
+  return new Date(targetInput.value + ":00+05:30").getTime();
+}
+
+let targetTime = getIndianTargetTime();
+let sequenceRunning = false;
+let sequenceTimers = [];
+
+function updateCountdown() {
+  if (countdownPaused || sequenceRunning) return;
+
+  const remaining = Math.max(0, targetTime - Date.now());
+
+  const days = Math.floor(remaining / 86400000);
+  const hours = Math.floor((remaining % 86400000) / 3600000);
+  const minutes = Math.floor((remaining % 3600000) / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+
+  timerDisplay.textContent =
+    [days, hours, minutes, seconds]
+      .map(v => String(v).padStart(2, "0"))
+      .join(":");
+
+  if (remaining <= 0) {
+    beginNewYearExperience();
+  }
+}
+
+const countdownInterval = setInterval(updateCountdown, 250);
+
+document.getElementById("startBtn").onclick = () => {
+  if (!sequenceRunning) {
+    targetTime = new Date(targetInput.value).getTime();
+
+    if (!Number.isFinite(targetTime)) return;
+
+    countdownPaused = false;
+    updateCountdown();
+  }
+};
+
+document.getElementById("pauseBtn").onclick = () => {
+  countdownPaused = !countdownPaused;
+  document.getElementById("pauseBtn").textContent =
+    countdownPaused ? "RESUME" : "PAUSE";
+};
+
+document.getElementById("resetBtn").onclick = () => {
+  clearSequence();
+  countdownPaused = false;
+  targetTime = new Date(targetInput.value).getTime();
+  document.getElementById("pauseBtn").textContent = "PAUSE";
+  updateCountdown();
+};
+
+// Changing the target date updates the countdown.
+targetInput.addEventListener("change", () => {
+  targetTime = new Date(targetInput.value).getTime();
+  countdownPaused = false;
+  updateCountdown();
+});
+
+// ========================================
+// CINEMATIC ENDING
+// ========================================
+
+function scheduleSequence(callback, delay) {
+  const id = setTimeout(callback, delay);
+  sequenceTimers.push(id);
+}
+
+function beginNewYearExperience() {
+  if (sequenceRunning) return;
+
+  sequenceRunning = true;
+  countdownPaused = true;
+
+  // Restart the original lotus growth animation.
+  tg = 0;
+
+  // Allow all the original flowers to bloom.
+  scheduleSequence(() => {
+    document.body.classList.add("ending-scroll");
+  }, 25000);
+
+  // Fade into the black cinematic screen.
+  scheduleSequence(() => {
+    document.body.classList.add("ending-show");
+  }, 29000);
+
+  // Handwritten love message.
+  scheduleSequence(() => {
+    document.body.classList.add("show-love");
+  }, 31500);
+
+  // Happy New Year appears.
+  scheduleSequence(() => {
+    document.body.classList.add("show-newyear");
+  }, 36000);
+
+  // Finally, one single lotus blooms.
+  scheduleSequence(() => {
+    document.body.classList.add("show-lotus");
+  }, 41000);
+
+  // Replay appears.
+  scheduleSequence(() => {
+    document.body.classList.add("show-replay");
+  }, 49000);
+}
+
+// ========================================
+// PREVIEW / REPLAY
+// ========================================
+
+function clearSequence() {
+  sequenceTimers.forEach(clearTimeout);
+  sequenceTimers = [];
+
+  document.body.classList.remove(
+    "ending-scroll",
+    "ending-show",
+    "show-love",
+    "show-newyear",
+    "show-lotus",
+    "show-replay"
+  );
+
+  sequenceRunning = false;
+}
+
+function previewExperience() {
+  clearSequence();
+
+  countdownPaused = true;
+  document.getElementById("pauseBtn").textContent = "RESUME";
+
+  beginNewYearExperience();
+}
+
+document.getElementById("replayBtn").onclick = () => {
+  clearSequence();
+
+  countdownPaused = true;
+  document.getElementById("pauseBtn").textContent = "RESUME";
+
+  // Let the previous ending fade away before restarting.
+  scheduleSequence(() => {
+    previewExperience();
+  }, 500);
+};
+document.getElementById("previewBtn").onclick = previewExperience;
+
+// Initial display.
+updateCountdown();
+
+</script>
+</body>
+</html>
